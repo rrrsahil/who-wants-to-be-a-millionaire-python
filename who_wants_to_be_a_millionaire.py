@@ -1,27 +1,26 @@
-# Who Wants to Be a Millionaire? – Python Terminal Edition
+# Who Wants to Be a Millionaire? – Game Logic Module
 
 import random
 import time
-import msvcrt
 
 # ---------------- QUESTIONS ----------------
 
 questions = [
     [
-        "Who is Krishna?", 
-        "GOD", 
-        "Friend", 
-        "Creator", 
-        "Writer", 
-        1
+        "Who is Krishna?",
+        "GOD",
+        "Friend",
+        "Creator",
+        "Writer",
+        1,
     ],
     [
-        "What is the capital of India?", 
-        "Mumbai", 
-        "New Delhi", 
-        "Kolkata", 
-        "Chennai", 
-        2
+        "What is the capital of India?",
+        "Mumbai",
+        "New Delhi",
+        "Kolkata",
+        "Chennai",
+        2,
     ],
     [
         "Which planet is known as the Red Planet?",
@@ -40,12 +39,12 @@ questions = [
         4,
     ],
     [
-        "What is the chemical symbol for Water?", 
-        "H2O", 
-        "CO2", 
-        "O2", 
-        "NaCl", 
-        1
+        "What is the chemical symbol for Water?",
+        "H2O",
+        "CO2",
+        "O2",
+        "NaCl",
+        1,
     ],
     [
         "Which language is used primarily for Data Science and AI?",
@@ -56,12 +55,12 @@ questions = [
         2,
     ],
     [
-        "How many continents are there on Earth?", 
-        "5", 
-        "6", 
-        "7", 
-        "8", 
-        3
+        "How many continents are there on Earth?",
+        "5",
+        "6",
+        "7",
+        "8",
+        3,
     ],
     [
         "Which is the largest mammal in the world?",
@@ -99,61 +98,42 @@ questions = [
 
 # ---------------- PRIZE MONEY ----------------
 prizes = [1000, 2000, 3000, 5000, 10000, 20000, 40000, 80000, 160000, 320000, 1000000]
+
 # ---------------- SAFE LEVELS ----------------
 safe_levels = {5: 10000, 10: 320000}
+
 TIME_LIMIT = 30
-# ---------------- DISPLAY OPTIONS ----------------
+OPTION_LABELS = ["A", "B", "C", "D"]
 
-def display_options(question, removed_options):
-    labels = ["A", "B", "C", "D"]
-    for i in range(1, 5):
-        if i in removed_options:
-            print(f"{labels[i-1]}. Removed")
-        else:
-            print(f"{labels[i-1]}. {question[i]}")
 
-# ---------------- TIMER ----------------
+def format_inr(amount):
+    """Format an integer amount in Indian Rupee notation (e.g., ₹10,00,000)."""
+    s = str(int(amount))
+    if len(s) <= 3:
+        return f"₹{s}"
+    last_three = s[-3:]
+    rest = s[:-3]
+    groups = []
+    while len(rest) > 2:
+        groups.append(rest[-2:])
+        rest = rest[:-2]
+    if rest:
+        groups.append(rest)
+    return "₹" + ",".join(reversed(groups)) + "," + last_three
 
-def get_answer(deadline):
-    answer = ""
-    last_time = -1
 
-    while time.time() < deadline:
-        remaining = int(deadline - time.time()) + 1
-
-        if remaining != last_time:
-            print(
-                f"\rTime Left: {remaining} seconds | Answer: {answer}   ",
-                end="",
-                flush=True,
-            )
-            last_time = remaining
-        if msvcrt.kbhit():
-            key = msvcrt.getwch()
-            if key == "\r":
-                print()
-                return answer
-            elif key == "\b":
-                answer = answer[:-1]
-            elif key.isprintable():
-                answer += key
-        time.sleep(0.05)
-    print("\nTime is up!")
-    return None
-
-# ---------------- 50:50 LIFELINE ----------------
+# ---------------- LIFELINES ----------------
 
 def fifty_fifty(question):
+    """Remove two randomly chosen incorrect option numbers (1-4)."""
     correct_answer = question[5]
     wrong_options = [1, 2, 3, 4]
     wrong_options.remove(correct_answer)
-    removed_options = random.sample(wrong_options, 2)
-    print("\n50:50 LIFELINE ACTIVATED!")
-    return removed_options
+    return random.sample(wrong_options, 2)
 
-# ---------------- ASK THE AUDIENCE ----------------
 
 def audience_poll(question):
+    """Generate simulated audience poll percentages totaling 100%."""
     correct_answer = question[5]
     correct_percentage = random.randint(45, 75)
     remaining = 100 - correct_percentage
@@ -168,158 +148,253 @@ def audience_poll(question):
     percentages[correct_answer - 1] = correct_percentage
     for i in range(3):
         percentages[wrong_options[i] - 1] = wrong_percentages[i]
-    print("\nASK THE AUDIENCE - POLL RESULTS")
-    for i in range(4):
-        print(f"Option {i+1}: {percentages[i]}%")
-    print(f"Total: {sum(percentages)}%")
+    return percentages
+
 
 # ---------------- SAFE PRIZE ----------------
 
 def get_safe_prize(correct_answers):
+    """Return the guaranteed safe-level prize for the given correct answer count."""
     prize = 0
     for level, amount in safe_levels.items():
         if correct_answers >= level:
             prize = amount
     return prize
 
-# ---------------- SCOREBOARD ----------------
 
-def scoreboard(total, correct, wrong, skipped, prize):
-    print("\n" + "=" * 45)
-    print("              FINAL SCOREBOARD")
-    print("=" * 45)
-    print(f"Total Questions : {total}")
-    print(f"Correct Answers : {correct}")
-    print(f"Wrong Answers   : {wrong}")
-    print(f"Skipped         : {skipped}")
-    print("-" * 45)
-    print(f"TOTAL WINNINGS  : ₹{prize:,}")
-    print("=" * 45)
+# ---------------- GAME STATE & ACTIONS ----------------
 
-# ---------------- MAIN GAME ----------------
+def initialize_game():
+    """Create and return a fresh game state dictionary with shuffled questions."""
+    shuffled_questions = random.sample(questions, len(questions))
+    return {
+        "game_started": True,
+        "game_over": False,
+        "questions": shuffled_questions,
+        "current_index": 0,
+        "total_questions": len(shuffled_questions),
+        "correct_answers": 0,
+        "wrong_answers": 0,
+        "skipped_questions": 0,
+        "current_winnings": 0,
+        "used_5050": False,
+        "used_poll": False,
+        "removed_options": [],
+        "poll_results": None,
+        "deadline": time.time() + TIME_LIMIT,
+        "awaiting_continue": False,
+        "selected_option": None,
+        "feedback": None,
+        "outcome": None,
+    }
 
-def play_game():
-    game_questions = random.sample(questions, len(questions))
-    correct_answers = 0
-    wrong_answers = 0
-    skipped_questions = 0
-    used_5050 = False
-    used_poll = False
-    total_questions = len(game_questions)
-    total_prize = 0
-    game_quit = False
-    print("\n" + "=" * 55)
-    print("       WHO WANTS TO BE A MILLIONAIRE?")
-    print("=" * 55)
-    print("\nAVAILABLE LIFELINES")
-    print("L = 50:50")
-    print("P = Ask the Audience")
-    print("Q = Walk Away")
-    print(f"\nTime Limit: {TIME_LIMIT} seconds per question")
 
-    # Question loop
+def get_current_question(state):
+    """Return the current question list or None if all questions are exhausted."""
+    idx = state.get("current_index", 0)
+    game_questions = state.get("questions", [])
+    if 0 <= idx < len(game_questions):
+        return game_questions[idx]
+    return None
 
-    for i, question in enumerate(game_questions):
-        print("\n" + "-" * 55)
-        print(f"\nQUESTION {i+1}: {question[0]}")
-        removed_options = []
-        display_options(question, removed_options)
-        print("\nEnter 1-4 for answer | L | P | Q")
-        deadline = time.time() + TIME_LIMIT
 
-        while True:
-            answer = get_answer(deadline)
-            # TIME OUT
-            if answer is None:
-                skipped_questions += 1
-                total_prize = get_safe_prize(correct_answers)
-                break
-            answer = answer.strip().upper()
-            # WALK AWAY
-            if answer == "Q":
-                print("\nYou decided to WALK AWAY!")
-                total_prize = get_safe_prize(correct_answers)
-                game_quit = True
-                break
-            # 50:50 LIFELINE
-            elif answer == "L":
-                if not used_5050:
-                    removed_options = fifty_fifty(question)
-                    used_5050 = True
-                    display_options(question, removed_options)
-                else:
-                    print("\n50:50 Lifeline already used!")
+def get_available_options(state):
+    """Return option metadata (number 1-4, label A-D, text, removed flag)."""
+    question = get_current_question(state)
+    if question is None:
+        return []
+    removed = set(state.get("removed_options", []))
+    return [
+        {
+            "number": i,
+            "label": OPTION_LABELS[i - 1],
+            "text": question[i],
+            "removed": i in removed,
+        }
+        for i in range(1, 5)
+    ]
 
-            # ASK THE AUDIENCE
 
-            elif answer == "P":
-                if not used_poll:
-                    audience_poll(question)
-                    used_poll = True
-                else:
-                    print("\nAsk the Audience already used!")
+def get_current_prize(state):
+    """Return the prize amount for the current question."""
+    idx = state.get("current_index", 0)
+    if 0 <= idx < len(prizes):
+        return prizes[idx]
+    return 0
 
-            # CHECK ANSWER
 
-            elif answer in ["1", "2", "3", "4"]:
-                answer = int(answer)
-                if answer in removed_options:
-                    print("\nThis option has been removed!")
-                    continue
+def get_remaining_time(state, now=None):
+    """Return remaining seconds for the current question (clamped to >= 0)."""
+    if now is None:
+        now = time.time()
+    return max(0.0, state.get("deadline", now) - now)
 
-                if answer == question[5]:
-                    correct_answers += 1
-                    total_prize = prizes[i]
-                    print("\nCORRECT ANSWER!")
-                    print(f"You won ₹{prizes[i]:,}")
 
-                    # SAFE LEVEL CHECK
+def is_timed_out(state, now=None):
+    """Return True if the current active question has exceeded its time limit."""
+    if state.get("game_over") or state.get("awaiting_continue"):
+        return False
+    return get_remaining_time(state, now) <= 0
 
-                    if i + 1 in safe_levels:
-                        print("\nCONGRATULATIONS!")
-                        print("YOU HAVE REACHED A SAFE LEVEL!")
-                        print(f"Guaranteed Prize: ₹{safe_levels[i+1]:,}")
-                else:
-                    wrong_answers += 1
-                    print("\nWRONG ANSWER!")
-                    print(f"Correct option was: {question[5]}")
-                    total_prize = get_safe_prize(correct_answers)
-                    print(f"Guaranteed Winnings: ₹{total_prize:,}")
-                break
-            else:
-                print("\nInvalid input! Enter 1-4, L, P or Q.")
 
-        # WALK AWAY
+def activate_fifty_fifty(state):
+    """Activate 50:50 lifeline once per game and return removed option numbers."""
+    if state.get("game_over") or state.get("awaiting_continue"):
+        return state.get("removed_options", [])
+    if state.get("used_5050"):
+        return state.get("removed_options", [])
+    question = get_current_question(state)
+    if question is None:
+        return []
+    removed = fifty_fifty(question)
+    state["used_5050"] = True
+    state["removed_options"] = removed
+    return removed
 
-        if game_quit:
-            break
-        # TIME OUT
-        if answer is None:
-            print("\nGAME OVER! Time limit exceeded.")
-            break
-        # WRONG ANSWER
-        if answer in ["1", "2", "3", "4"]:
-            if int(answer) != question[5]:
-                break
-            
-    # ALL QUESTIONS COMPLETED
 
-    if correct_answers == total_questions:
-        total_prize = prizes[-1]
-        print("\nINCREDIBLE! YOU ARE A MILLIONAIRE!")
-    elif not game_quit:
-        print("\nGAME OVER!")
-    # FINAL SCOREBOARD
-    scoreboard(total_questions, correct_answers, wrong_answers, skipped_questions, total_prize)
+def activate_audience_poll(state):
+    """Activate Ask the Audience lifeline once per game and return percentages."""
+    if state.get("game_over") or state.get("awaiting_continue"):
+        return state.get("poll_results")
+    if state.get("used_poll"):
+        return state.get("poll_results")
+    question = get_current_question(state)
+    if question is None:
+        return None
+    percentages = audience_poll(question)
+    state["used_poll"] = True
+    state["poll_results"] = percentages
+    return percentages
 
-# ---------------- REPLAY OPTION ----------------
-while True:
-    play_game()
-    print("\nDo you want to play again?")
-    choice = input("Enter Y for Yes or N for No: ").strip().upper()
-    if choice == "Y":
-        print("\nStarting a new game...")
+
+def submit_answer(state, option_number):
+    """Validate and process an answer choice (1-4). Returns feedback dict."""
+    if state.get("game_over") or state.get("awaiting_continue"):
+        return state.get("feedback")
+    question = get_current_question(state)
+    if question is None:
+        return None
+    if option_number not in (1, 2, 3, 4):
+        raise ValueError(f"Invalid option number: {option_number}")
+    if option_number in state.get("removed_options", []):
+        raise ValueError(f"Option {option_number} has been removed by 50:50.")
+
+    state["selected_option"] = option_number
+    correct_option = question[5]
+
+    if option_number == correct_option:
+        state["correct_answers"] += 1
+        won_amount = prizes[state["current_index"]]
+        state["current_winnings"] = won_amount
+        question_num = state["current_index"] + 1
+        safe_reached = safe_levels.get(question_num)
+
+        if state["correct_answers"] == state["total_questions"]:
+            state["current_winnings"] = prizes[-1]
+            state["game_over"] = True
+            state["outcome"] = "won"
+            state["awaiting_continue"] = False
+        else:
+            state["awaiting_continue"] = True
+
+        state["feedback"] = {
+            "status": "correct",
+            "selected": option_number,
+            "correct_option": correct_option,
+            "amount_won": won_amount,
+            "safe_level": safe_reached,
+        }
     else:
-        print("\nThank you for playing!")
-        print("See you again!")
-        break
+        state["wrong_answers"] += 1
+        guaranteed = get_safe_prize(state["correct_answers"])
+        state["current_winnings"] = guaranteed
+        state["game_over"] = True
+        state["outcome"] = "wrong_answer"
+        state["awaiting_continue"] = False
+        state["feedback"] = {
+            "status": "wrong",
+            "selected": option_number,
+            "correct_option": correct_option,
+            "guaranteed_winnings": guaranteed,
+        }
+
+    return state["feedback"]
+
+
+def advance_question(state):
+    """Advance to the next question and reset per-question timer/lifeline state."""
+    if state.get("game_over") or not state.get("awaiting_continue"):
+        return False
+    state["current_index"] += 1
+    state["removed_options"] = []
+    state["poll_results"] = None
+    state["selected_option"] = None
+    state["feedback"] = None
+    state["awaiting_continue"] = False
+    state["deadline"] = time.time() + TIME_LIMIT
+    return True
+
+
+def process_timeout(state):
+    """Handle question timeout exactly once. Ends the game."""
+    if state.get("game_over") or state.get("awaiting_continue"):
+        return state.get("feedback")
+    question = get_current_question(state)
+    correct_option = question[5] if question is not None else None
+    state["skipped_questions"] += 1
+    guaranteed = get_safe_prize(state["correct_answers"])
+    state["current_winnings"] = guaranteed
+    state["game_over"] = True
+    state["outcome"] = "timeout"
+    state["awaiting_continue"] = False
+    state["feedback"] = {
+        "status": "timeout",
+        "correct_option": correct_option,
+        "guaranteed_winnings": guaranteed,
+    }
+    return state["feedback"]
+
+
+def process_walk_away(state):
+    """Handle voluntary walk away. Preserves existing safe-prize calculation."""
+    if state.get("game_over"):
+        return state.get("feedback")
+    guaranteed = get_safe_prize(state["correct_answers"])
+    state["current_winnings"] = guaranteed
+    state["game_over"] = True
+    state["outcome"] = "walk_away"
+    state["awaiting_continue"] = False
+    state["feedback"] = {
+        "status": "walk_away",
+        "guaranteed_winnings": guaranteed,
+    }
+    return state["feedback"]
+
+
+def calculate_scoreboard(state):
+    """Return final scoreboard metrics for display."""
+    return {
+        "total_questions": state.get("total_questions", len(questions)),
+        "correct_answers": state.get("correct_answers", 0),
+        "wrong_answers": state.get("wrong_answers", 0),
+        "skipped_questions": state.get("skipped_questions", 0),
+        "total_winnings": state.get("current_winnings", 0),
+        "safe_level_achieved": get_safe_prize(state.get("correct_answers", 0)),
+        "outcome": state.get("outcome"),
+    }
+
+
+def get_game_status(state):
+    """Return a summary dictionary of the current game state."""
+    return {
+        "game_started": state.get("game_started", False),
+        "game_over": state.get("game_over", False),
+        "awaiting_continue": state.get("awaiting_continue", False),
+        "current_question_number": state.get("current_index", 0) + 1,
+        "total_questions": state.get("total_questions", len(questions)),
+        "current_prize": get_current_prize(state),
+        "current_winnings": state.get("current_winnings", 0),
+        "used_5050": state.get("used_5050", False),
+        "used_poll": state.get("used_poll", False),
+        "outcome": state.get("outcome"),
+    }
